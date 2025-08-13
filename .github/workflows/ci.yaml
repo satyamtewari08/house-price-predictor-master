@@ -1,0 +1,40 @@
+name: CI Pipeline
+
+on: push
+
+jobs:
+  project-testing:
+    runs-on: ubuntu-latest
+
+    env:
+      HOUSE_PRICE_TOKEN: ${{ secrets.HOUSE_PRICE_TOKEN }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      
+      - name: Run pipeline
+        run: dvc repro
+
+      - name: Run model tests
+        run: python -m unittest tests/test_model.py
+
+      - name: Promote model to production
+        if: success()
+        run: python scripts/promote_model.py
